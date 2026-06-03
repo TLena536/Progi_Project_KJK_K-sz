@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>A Tűzhegy Varázslója - Interaktív RPG | Sötét fantasy kaland</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=EB+Garamond:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./style.css">
+    <script src="story.js" defer></script>
+</head>
+<body>
+    <div class="app-layout">
+        
+
+        <main class="narrative-column">
+            <header class="header-banner">
+                <h1>A Tűzhegy Varázslója</h1>
+                <div class="chapter-marker" id="header-section-flag" style="display:none;">Fejezet: #1</div>
+            </header>
+
+            <article class="text-stage" id="story-layout-box">
+                <div id="portal-mesh-container" class="portal-zone" style="display:none;">
+                    <div class="portal-mesh">
+                        <div class="slab-door slab-left"></div>
+                        <div class="slab-door slab-right"></div>
+                    </div>
+                    <p class="portal-prompt">⚡ A TŰZHEGY BEJÁRATA ELŐTT ÁLLSZ... ⚡</p>
+                    <button onclick="proceedToPrologue()" class="initialize-journey-btn">KALAND ELKEZDÉSE</button>
+                </div>
+
+                <div id="preamble-text-box" style="display:none; text-align: center;">
+                    <h2 style="color: #c394ff; font-family: 'Cinzel', serif; font-variant: small-caps; margin-bottom: 15px;">✦ Bevezető ✦</h2>
+                    <p id="preamble-content" class="prose-para" style="border-left: none; padding-left: 0;"></p>
+                    <button onclick="navigateToPage(1)" class="initialize-journey-btn" style="background: linear-gradient(95deg, #6f42c1, #b87aff); margin-top: 20px;">🔥 BELÉPÉS A BARLANGBA</button>
+                </div>
+
+                <p id="play-prose-text" class="prose-para" style="display:none;"></p>
+            </article>
+
+            <nav id="choices-container" class="choice-dock"></nav>
+
+            <div id="navigation-dock" class="footer-navigator" style="display:none;">
+                <div class="step-buttons">
+                    <button onclick="offsetPage(-1)" id="btn-prev-page" class="nav-step-trigger">◀ Előző pont</button>
+                    <button onclick="offsetPage(1)" id="btn-next-page" class="nav-step-trigger">Következő pont ▶</button>
+                </div>
+                <div class="jump-control">
+                    <div class="field-group">
+                        <input type="number" id="jump-input" min="1" max="400" placeholder="Pont">
+                        <button onclick="jumpToPage()" class="jump-trigger">Lapozás</button>
+                    </div>
+                </div>
+            </div>
+            
+            <footer class="base-foot" id="re-roll-tray" style="margin-top: 20px;">
+                <button onclick="createNewAdventure()" class="re-roll-btn">✨ Karakter újradobása (Reset)</button>
+            </footer>
+        </main>
+
+     
+        <aside class="hero-character-panel">
+            <div class="stat-grid">
+                <div class="metric-box box-dexterity">
+                    <span class="label">ÜGYESSÉG</span>
+                    <span class="score" id="disp-skill">0/0</span>
+                </div>
+                <div class="metric-box box-vitality">
+                    <span class="label">ÉLETERŐ</span>
+                    <span class="score" id="disp-stamina">0/0</span>
+                </div>
+                <div class="metric-box box-fortune">
+                    <span class="label">SZERENCSE</span>
+                    <span class="score" id="disp-luck">0/0</span>
+                </div>
+            </div>
+
+            <div class="pack-management">
+                <h3>Hátizsák & Vagyon</h3>
+                <ul>
+                    <li>
+                        <span style="color:#d2c8ff;">Aranypénz:</span> <strong id="disp-gold">0 db</strong>
+                    </li>
+                    <li>
+                        <div class="provisions-control">
+                            <span style="color:#d2c8ff;">Élelem:</span> <strong id="disp-food">10 adag</strong>
+                        </div>
+                        <button onclick="consumeRations()" id="btn-consume-ration" class="trigger-eat" style="display:none;">🍗 Egyél (+4 Életerő)</button>
+                    </li>
+                    <li style="margin-top: 10px; width:100%; display: flex; flex-direction: column; align-items: flex-start;">
+                        <span style="font-weight: bold; color: #ffd966; border-bottom: 1px solid #d4af37; width: 100%; padding-bottom: 3px;">📦 Megszerzett tárgyak:</span>
+                        <ul id="inventory-render-ul" class="inventory-render"></ul>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="rolling-station">
+                <button class="action-roll-btn" onclick="showRulebook()" style="background: linear-gradient(105deg, #3f508b, #5f7eff); font-size: 0.85rem;">📖 Harc szabályok</button>
+
+                <div class="visual-dice-dock">
+                    <div id="die-one-pip" class="die-pip-box">?</div>
+                    <div id="die-two-pip" class="die-pip-box">?</div>
+                </div>
+
+                <div style="display: flex; gap: 5px;">
+                    <button class="action-roll-btn" onclick="rollSingleDie()" style="flex: 1;">🎲 1 Kocka</button>
+                    <button class="action-roll-btn" onclick="rollDoubleDice()" style="flex: 1;">🎲 2 Kocka</button>
+                </div>
+                <button class="action-roll-btn" onclick="evaluateSkillCheck()" style="background: linear-gradient(105deg, #2e86de, #341f97); margin-top: 4px;">🎯 Ügyesség-próba</button>
+
+                <div class="roll-feed-back" id="roll-feed-back">Kalandra fel!</div>
+            </div>
+
+            <div class="combat-arena" id="active-foe-card" style="display: none;">
+                <h3 id="clash-title-header">⚔️ ELLENSÉG DETEKTÁLVA!</h3>
+                <div class="foe-stat-line">
+                    <span style="color: #ff9e9e; font-weight: bold;">Név:</span>
+                    <span id="foe-name-box" class="foe-stat-digit">-</span>
+                </div>
+                <div class="foe-stat-line">
+                    <span style="color: #ff9e9e; font-weight: bold;">Ügyesség:</span>
+                    <span id="foe-dex-box" class="foe-stat-digit">0</span>
+                </div>
+                <div class="foe-stat-line">
+                    <span style="color: #ff9e9e; font-weight: bold;">Életerő:</span>
+                    <span id="foe-hp-box" class="foe-stat-digit" style="color: #ff7676;">0</span>
+                </div>
+                
+                <div style="margin-top: 12px; border-top: 1px solid #a13636; padding-top: 10px; text-align: center;">
+                    <button id="initiate-clash-trigger" class="commence-skirmish-btn" onclick="initiateManualFight()">⚔️ CSATA MEGKEZDÉSE</button>
+
+                    <div id="clash-luck-panel" style="display: none; gap: 5px; margin: 4px 0;">
+                        <button class="action-roll-btn" onclick="evaluateLuckCheck()" style="background: linear-gradient(105deg, #27ae60, #2ecc71); font-size: 0.85rem; padding: 6px;">🍀 Szerencse használata!</button>
+                    </div>
+                    <div id="combat-log-pane" style="font-size: 0.82rem; padding: 8px; background: rgba(0,0,0,0.6); border-radius: 8px; margin-top: 6px; min-height: 45px; text-align: left; color: #ede7f6; line-height: 1.4; border-left: 3px solid #ff7676;">
+                        <i>Várakozás a csata indítására...</i>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+
+    <div id="rules-codex" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); overflow-y: auto;">
+        <div style="background: #150e29; margin: 5% auto; padding: 1.8rem; border: 1px solid #b77eff; width: 90%; max-width: 680px; border-radius: 2rem; box-shadow: 0 20px 35px black; color: #f3eaff;">
+            <span onclick="hideRulebook()" style="color: #b27eff; float: right; font-size: 32px; font-weight: bold; cursor: pointer;">&times;</span>
+            <h2 style="color: #e4b5ff; text-align: center;">⚔️ Harc & Szerencse 📜</h2>
+            <div style="margin-top: 1rem; line-height: 1.5;">
+                <p><strong>🎲 Körönként:</strong> dobj 2k6 + Ügyesség vs lény 2k6 + Ügyesség.</p>
+                <p>✔️ Ha te nyersz: lény -2 Életerő.<br>❌ Ha lény nyer: te -2 Életerő.<br>➖ Egyenlő: nincs sebzés.</p>
+                <p><strong>🍀 Szerencse használata:</strong> (csak dobás után, 1 pontért):<br>
+                - Sikeres sebzésnél: Szerencsés → +3 sebzés / Szerencsétlen → csak 1 sebzés.<br>
+                - Ha téged sebeztek: Szerencsés → csak 1 sebzés / Szerencsétlen → 3 sebzés.</p>
+                <p><strong>🏃 Menekülés:</strong> ha a könyv engedi, automatikusan 2 sebzés távozáskor.</p>
+                <p><strong>⚡ Több ellenfél:</strong> külön-kör, minden lény támad, te egyet sebzel körönként.</p>
+            </div>
+            <button onclick="hideRulebook()" style="background:#6a41cc; margin-top: 1rem; width: 100%; padding: 0.7rem; border-radius: 40px; border: none; color: white; font-weight: bold;">Bezárás</button>
+        </div>
+    </div>
+
+    <script>
+        let session = JSON.parse(localStorage.getItem('firetop_mountain_save'));
+        let battleLoopTicker = null;
+
+        function cleanAndFormatText(rawText) {
+            if (!rawText) return "";
+            let adjusted = rawText.replace(/(\w+)-\s*\n\s*(\w+)/g, '$1$2');
+            let blocks = adjusted.split(/\n\s*\n/);
+            let cleanedBlocks = blocks.map(b => b.replace(/\s*\n\s*/g, ' ').trim());
+            return cleanedBlocks.join('<br><br>');
+        }
+
+        function parsePageMonsters(rawText) {
+            let encounters = [];
+            if (!rawText) return encounters;
+            
+            let sanitisedText = rawText.replace(/ÉLETERŐ/g, "ÉLETERŐ").replace(/ÉLETER Ő/g, "ÉLETERŐ");
+            let lines = sanitisedText.split('\n');
+            
+            let expr1 = /([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\s\-]{2,30})\s+ÜGYESSÉG\s+(\d+)\s+ÉLETERŐ\s*(\d+)/i;
+            let expr2 = /^\s*(Első|Második|Harmadik|Negyedik|Ötödik|[A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\s\-]{3,30})\s+(\d+)\s+(\d+)\s*$/i;
+
+            for (let row of lines) {
+                row = row.trim();
+                let check1 = row.match(expr1);
+                if (check1) {
+                    let nameStr = check1[1].trim();
+                    if (nameStr.length > 25) {
+                        nameStr = nameStr.split(/\s+/).slice(-2).join(" ");
+                    }
+                    encounters.push({
+                        name: nameStr,
+                        skill: parseInt(check1[2]),
+                        stamina: parseInt(check1[3])
+                    });
+                    continue;
+                }
+                
+                let check2 = row.match(expr2);
+                if (check2) {
+                    let nameStr = check2[1].trim();
+                    let sk = parseInt(check2[2]);
+                    let st = parseInt(check2[3]);
+                    if (sk > 0 && sk <= 15 && st > 0 && st <= 30) {
+                        encounters.push({
+                            name: nameStr,
+                            skill: sk,
+                            stamina: st
+                        });
+                    }
+                }
+            }
+            return encounters;
+        }
+
+        function createNewAdventure() {
+            if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+            let s = Math.floor(Math.random() * 6) + 7;
+            let v = Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + 13;
+            let f = Math.floor(Math.random() * 6) + 7;
+            
+            session = {
+                skill: s, initSkill: s,
+                stamina: v, initStamina: v,
+                luck: f, initLuck: f,
+                gold: 0, food: 10,
+                pack: ["Kard", "Bőrpáncél", "Lámpás"],
+                pageIndex: 0,
+                phase: "GATE",
+                activeEnemyName: "",
+                activeEnemySkill: "",
+                activeEnemyStamina: "",
+                queueEnemies: [],
+                queueIndex: 0,
+                combatState: "",
+                fateUsed: false,
+                lastLuckCheckPage: -1,
+                lastRewardPage: -1,
+                combatActive: false
+            };
+            localStorage.setItem('firetop_mountain_save', JSON.stringify(session));
+            updateViewport();
+        }
+
+        window.onload = () => { 
+            setTimeout(() => {
+                if (!session || session.pageIndex === undefined) createNewAdventure();
+                else {
+                    updateViewport();
+                    let enemyHp = parseInt(session.activeEnemyStamina);
+                    if (session.queueEnemies && session.queueEnemies.length > 0 && enemyHp > 0 && session.combatActive) {
+                        initiateManualFight(true);
+                    }
+                }
+            }, 50);
+        };
+
+        function proceedToPrologue() {
+            session.phase = "INTRO";
+            session.pageIndex = 0;
+            persistSession();
+        }
+
+        function navigateToPage(targetNum) {
+            if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+            if(targetNum >= 0 && targetNum <= 400) {
+                session.pageIndex = targetNum;
+                session.phase = targetNum === 0 ? "INTRO" : "PLAY";
+                
+                session.combatState = "";
+                session.fateUsed = false;
+                session.combatActive = false;
+                
+                if (typeof FEJEZETEK !== 'undefined' && FEJEZETEK[targetNum]) {
+                    let foundMonsters = parsePageMonsters(FEJEZETEK[targetNum].szoveg);
+                    if (foundMonsters.length > 0) {
+                        session.queueEnemies = foundMonsters;
+                        session.queueIndex = 0;
+                        session.activeEnemyName = foundMonsters[0].name;
+                        session.activeEnemySkill = foundMonsters[0].skill.toString();
+                        session.activeEnemyStamina = foundMonsters[0].stamina.toString();
+                    } else {
+                        session.queueEnemies = [];
+                        session.queueIndex = 0;
+                        session.activeEnemyName = "";
+                        session.activeEnemySkill = "";
+                        session.activeEnemyStamina = "";
+                    }
+                }
+                
+                resolveRewards(targetNum);
+                persistSession();
+                scanForLuckGates();
+            }
+        }
+
+        function resolveRewards(page) {
+            if (session.lastRewardPage === page) return;
+            session.lastRewardPage = page;
+
+            let banner = "";
+            switch(page) {
+                case 11:
+                    session.stamina = Math.min(session.initStamina, session.stamina + 2);
+                    session.skill = Math.min(session.initSkill, session.skill + 1);
+                    banner = "✨ Nyertél +2 Életerőt és +1 Ügyességet a szerszámoktól!";
+                    break;
+                case 27:
+                    session.initSkill += 2;
+                    session.skill += 2;
+                    session.initLuck += 2;
+                    session.luck += 2;
+                    if (!session.pack.includes("Varázskard")) session.pack.push("Varázskard");
+                    banner = "⚔️ Megtaláltad a Varázskardot! (+2 Ügyesség, +2 Szerencse)";
+                    break;
+                case 28:
+                    session.gold += 8;
+                    session.initSkill += 2;
+                    session.skill += 2;
+                    session.initLuck += 2;
+                    session.luck += 2;
+                    banner = "💰 Jutalom az Ogre legyőzéséért: +8 Arany, +2 Ügyesség, +2 Szerencse!";
+                    break;
+                case 38:
+                    session.food += 2;
+                    banner = "🍞 Találtál ecetes tojásokat: +2 Élelem!";
+                    break;
+                case 50:
+                    if (!session.pack.includes("9-es Bronzkulcs")) session.pack.push("9-es Bronzkulcs");
+                    banner = "🔑 Találtál egy 9-es számú bronzkulcsot!";
+                    break;
+                case 75:
+                    session.luck = Math.min(session.initLuck, session.luck + 3);
+                    if (!session.pack.includes("Drágakő")) session.pack.push("Drágakő");
+                    if (!session.pack.includes("111-es Kulcs")) session.pack.push("111-es Kulcs");
+                    banner = "💎 Megszerezted az ékkövet és a 111-es kulcsot! (+3 Szerencse)";
+                    break;
+                case 110:
+                    session.gold += 10;
+                    banner = "💰 Találtál 10 aranyat a csizmákban!";
+                    break;
+                case 135:
+                    session.gold += 18;
+                    session.luck = Math.min(session.initLuck, session.luck + 2);
+                    banner = "💰 Találtál 18 aranyat! (+2 Szerencse)";
+                    break;
+                case 145:
+                    if (!session.pack.includes("99-es Kulcs")) session.pack.push("99-es Kulcs");
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    banner = "🔑 Kaptál egy 99-es számú kulcsot! (+1 Szerencse)";
+                    break;
+                case 147:
+                    session.gold += 1;
+                    session.luck = Math.min(session.initLuck, session.luck + 2);
+                    banner = "💰 Találtál 1 aranyat! (+2 Szerencse)";
+                    break;
+                case 170:
+                    if (!session.pack.includes("Ezüst kereszt")) session.pack.push("Ezüst kereszt");
+                    session.gold += 4;
+                    banner = "✝️ Megtaláltad az Ezüst keresztet! (+4 Arany)";
+                    break;
+                case 183:
+                    session.skill = Math.min(session.initSkill, session.skill + 1);
+                    session.stamina = Math.min(session.initStamina, session.stamina + 5);
+                    if (!session.pack.includes("Bőrtok íjjal")) session.pack.push("Bőrtok íjjal");
+                    banner = "🏹 Kaptál egy bőrtokot íjjal és ezüstnyíllal! (+1 Ügyesség, +5 Életerő)";
+                    break;
+                case 201:
+                    session.gold += 25;
+                    if (!session.pack.includes("Láthatatlanság Itala")) session.pack.push("Láthatatlanság Itala");
+                    banner = "🧪 Találtál 25 aranyat és a Láthatatlanság Italát!";
+                    break;
+                case 203:
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    if (!session.pack.includes("Csónakház kulcsok")) session.pack.push("Csónakház kulcsok");
+                    banner = "🔑 Megszerezted a Csónakház kulcsait! (+1 Szerencse)";
+                    break;
+                case 258:
+                    session.gold += 8;
+                    if (!session.pack.includes("111-es Vörös Kulcs")) session.pack.push("111-es Vörös Kulcs");
+                    session.luck = Math.min(session.initLuck, session.luck + 2);
+                    banner = "💰 Kaptál 8 aranyat és egy 111-es vörös kulcsot! (+2 Szerencse)";
+                    break;
+                case 263:
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    banner = "✨ Kaptál egy jó tanágot: +1 Szerencse!";
+                    break;
+                case 266:
+                    if (!session.pack.includes("Íj és ezüstnyíl")) session.pack.push("Íj és ezüstnyíl");
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    banner = "🏹 Találtál egy íjat ezüstnyíllal! (+1 Szerencse)";
+                    break;
+                case 294:
+                    session.gold += 5;
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    banner = "💰 Kifosztottad a testet: +5 Arany! (+1 Szerencse)";
+                    break;
+                case 296:
+                    if (!session.pack.includes("Sárkányok elleni könyv")) session.pack.push("Sárkányok elleni könyv");
+                    banner = "📖 Találtál egy sárkányok elleni könyvet!";
+                    break;
+                case 313:
+                    session.gold += 8;
+                    if (!session.pack.includes("Ezüstkereszt")) session.pack.push("Ezüstkereszt");
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    session.skill = Math.min(session.initSkill, session.skill + 1);
+                    banner = "💰 Megtaláltad a holttest kincseit: +8 Arany, ezüstkereszt! (+1 Ügyesség, +1 Szerencse)";
+                    break;
+                case 317:
+                    if (!session.pack.includes("Sajt")) session.pack.push("Sajt");
+                    banner = "🧀 Találtál egy finom sajtot!";
+                    break;
+                case 322:
+                    if (!session.pack.includes("66-os Rézkulcs")) session.pack.push("66-os Rézkulcs");
+                    banner = "🔑 Találtál egy 66-os számú rézkulcsot!";
+                    break;
+                case 327:
+                    session.gold += 30;
+                    if (!session.pack.includes("Könyv")) session.pack.push("Könyv");
+                    if (!session.pack.includes("Y-fapálcika")) session.pack.push("Y-fapálcika");
+                    session.luck = Math.min(session.initLuck, session.luck + 3);
+                    banner = "💰 Megtaláltad a Vámpír kincsét: 30 arany, könyv és Y-fapálcika! (+3 Szerencse)";
+                    break;
+                case 330:
+                    session.stamina = Math.min(session.initStamina, session.stamina + 6);
+                    session.luck = Math.min(session.initLuck, session.luck + 1);
+                    banner = "🥃 Rumot ittál a hordóból! (+6 Életerő, +1 Szerencse)";
+                    break;
+                case 342:
+                    session.gold += 2;
+                    session.luck = Math.min(session.initLuck, session.luck + 2);
+                    banner = "💰 Kifosztottad a Patkányembert: +2 Arany! (+2 Szerencse)";
+                    break;
+                case 361:
+                    if (!session.pack.includes("125-ös Kulcs")) session.pack.push("125-ös Kulcs");
+                    banner = "🔑 Megszerezted a 125-ös számú kulcsot!";
+                    break;
+                case 371:
+                    session.luck = Math.min(session.initLuck, session.luck + 3);
+                    banner = "✨ Legyőzted a Sárkányt! (+3 Szerencse)";
+                    break;
+                case 376:
+                    session.gold += 4;
+                    session.luck = Math.min(session.initLuck, session.luck + 3);
+                    banner = "💰 Elvetted a rézpénzeket: +4 Arany! (+3 Szerencse)";
+                    break;
+                case 390:
+                    session.gold += 6;
+                    if (!session.pack.includes("Fülbevaló")) session.pack.push("Fülbevaló");
+                    session.luck = Math.min(session.initLuck, session.luck + 2);
+                    banner = "💰 Kifosztottad a Ghoul-t: +6 Arany és fülbevaló! (+2 Szerencse)";
+                    break;
+                case 393:
+                    session.gold += 8;
+                    if (!session.pack.includes("Folyadékkal teli üveg")) session.pack.push("Folyadékkal teli üveg");
+                    if (!session.pack.includes("Régi pergamendarab")) session.pack.push("Régi pergamendarab");
+                    banner = "💰 Találtál 8 aranyat, egy üveget és pergament!";
+                    break;
+            }
+
+            if (banner) {
+                setTimeout(() => {
+                    document.getElementById('roll-feed-back').innerHTML = `<span style="color:#ffd966; font-weight:bold;">${banner}</span>`;
+                }, 200);
+            }
+        }
+
+        function persistSession() {
+            localStorage.setItem('firetop_mountain_save', JSON.stringify(session));
+            updateViewport();
+        }
+
+        function offsetPage(step) {
+            let nextPage = session.pageIndex + step;
+            if(nextPage >= 1 && nextPage <= 400) navigateToPage(nextPage);
+        }
+
+        function jumpToPage() {
+            let target = parseInt(document.getElementById('jump-input').value);
+            if(!isNaN(target)) navigateToPage(target);
+        }
+
+        function consumeRations() {
+            if(session.food > 0 && session.stamina < session.initStamina) {
+                if (session.queueEnemies && session.queueEnemies.length > 0 && parseInt(session.activeEnemyStamina) > 0) {
+                    document.getElementById('roll-feed-back').innerHTML = "❌ Harc közben nem étkezhetsz!";
+                    return;
+                }
+                session.food--;
+                session.stamina = Math.min(session.initStamina, session.stamina + 4);
+                document.getElementById('roll-feed-back').innerHTML = "🍞 Megettél egy adagot! (+4 Életerő)";
+                persistSession();
+            } else if(session.food <= 0) document.getElementById('roll-feed-back').innerHTML = "❌ Nincs élelmed!";
+            else document.getElementById('roll-feed-back').innerHTML = "❤️ Már maximális az életerőd.";
+        }
+
+        function removeItemFromPack(idx) {
+            session.pack.splice(idx, 1);
+            persistSession();
+        }
+
+        function rollSingleDie() {
+            const dieOne = document.getElementById('die-one-pip');
+            const dieTwo = document.getElementById('die-two-pip');
+            dieOne.style.display = "inline-flex";
+            dieTwo.style.display = "none";
+            
+            dieOne.style.transform = "rotate(360deg) scale(0.8)";
+            dieOne.innerText = "🎲";
+
+            setTimeout(() => {
+                let result = Math.floor(Math.random() * 6) + 1;
+                dieOne.innerText = result;
+                dieOne.style.transform = "rotate(0deg) scale(1)";
+                document.getElementById('roll-feed-back').innerHTML = `🎲 Dobás: <strong style="color:#ffd966; font-size: 1.25rem;">${result}</strong>`;
+            }, 200);
+        }
+
+        function rollDoubleDice() {
+            const dieOne = document.getElementById('die-one-pip');
+            const dieTwo = document.getElementById('die-two-pip');
+            dieOne.style.display = "inline-flex";
+            dieTwo.style.display = "inline-flex";
+            
+            dieOne.style.transform = "rotate(360deg) scale(0.8)";
+            dieTwo.style.transform = "rotate(-360deg) scale(0.8)";
+            dieOne.innerText = "🎲";
+            dieTwo.innerText = "🎲";
+
+            setTimeout(() => {
+                let roll1 = Math.floor(Math.random() * 6) + 1;
+                let roll2 = Math.floor(Math.random() * 6) + 1;
+                let total = roll1 + roll2;
+                
+                dieOne.innerText = roll1;
+                dieTwo.innerText = roll2;
+                dieOne.style.transform = "rotate(0deg) scale(1)";
+                dieTwo.style.transform = "rotate(0deg) scale(1)";
+                
+                document.getElementById('roll-feed-back').innerHTML = `🎲 Dobás: ${roll1} + ${roll2} = <strong style="color:#ffd966; font-size: 1.25rem;">${total}</strong>`;
+            }, 200);
+        }
+
+        function evaluateSkillCheck() {
+            const dieOne = document.getElementById('die-one-pip');
+            const dieTwo = document.getElementById('die-two-pip');
+            dieOne.style.display = "inline-flex";
+            dieTwo.style.display = "inline-flex";
+            
+            dieOne.style.transform = "rotate(360deg) scale(0.8)";
+            dieTwo.style.transform = "rotate(-360deg) scale(0.8)";
+            dieOne.innerText = "🎲";
+            dieTwo.innerText = "🎲";
+
+            setTimeout(() => {
+                let roll1 = Math.floor(Math.random() * 6) + 1;
+                let roll2 = Math.floor(Math.random() * 6) + 1;
+                let total = roll1 + roll2;
+                
+                dieOne.innerText = roll1;
+                dieTwo.innerText = roll2;
+                dieOne.style.transform = "rotate(0deg) scale(1)";
+                dieTwo.style.transform = "rotate(0deg) scale(1)";
+                
+                let passed = (total <= session.skill);
+                let feedStr = `🎯 <strong>Ügyesség-próba:</strong> ${roll1} + ${roll2} = <strong>${total}</strong> (Ügyesség: ${session.skill})<br>`;
+                if (passed) {
+                    feedStr += `✔️ <span style="color:#8effb2; font-weight:bold;">SIKERÜLT! (Lapozz a kért pontra)</span>`;
+                } else {
+                    feedStr += `❌ <span style="color:#ff9370; font-weight:bold;">SIKERTELEN! (Sérültél vagy maradsz)</span>`;
+                }
+                document.getElementById('roll-feed-back').innerHTML = feedStr;
+            }, 200);
+        }
+
+        function evaluateLuckCheck() {
+            if(session.luck <= 0) {
+                document.getElementById('roll-feed-back').innerHTML = "❌ Nincs több Szerencse pontod!";
+                return false;
+            }
+            const dieOne = document.getElementById('die-one-pip');
+            const dieTwo = document.getElementById('die-two-pip');
+            dieOne.style.display = "inline-flex";
+            dieTwo.style.display = "inline-flex";
+            
+            dieOne.style.transform = "rotate(360deg) scale(0.8)";
+            dieTwo.style.transform = "rotate(-360deg) scale(0.8)";
+            dieOne.innerText = "🎲";
+            dieTwo.innerText = "🎲";
+
+            setTimeout(() => {
+                let roll1 = Math.floor(Math.random() * 6) + 1;
+                let roll2 = Math.floor(Math.random() * 6) + 1;
+                let total = roll1 + roll2;
+                
+                dieOne.innerText = roll1;
+                dieTwo.innerText = roll2;
+                dieOne.style.transform = "rotate(0deg) scale(1)";
+                dieTwo.style.transform = "rotate(0deg) scale(1)";
+                
+                let passed = (total <= session.luck);
+                let priorLuck = session.luck;
+                
+                session.luck--;
+                if(session.luck < 0) session.luck = 0;
+                
+                let feedStr = `🍀 <strong>Szerencse-próba:</strong> ${roll1} + ${roll2} = <strong>${total}</strong> (Szerencse: ${priorLuck})<br>`;
+                if(passed) {
+                    feedStr += "🍀 <span style='color:#8effb2; font-weight:bold;'>SZERENCSÉS vagy!</span>";
+                } else {
+                    feedStr += "💀 <span style='color:#ff9370; font-weight:bold;'>SZERENCSÉTLEN vagy!</span>";
+                }
+                document.getElementById('roll-feed-back').innerHTML = feedStr;
+                persistSession();
+            }, 200);
+        }
+
+        function scanForLuckGates() {
+            if (typeof FEJEZETEK === 'undefined' || !FEJEZETEK[session.pageIndex]) return;
+            let textCheck = FEJEZETEK[session.pageIndex].szoveg;
+            if (textCheck.includes("Tedd próbára Szerencséd") || textCheck.includes("próbára Szerencséd") || textCheck.includes("Szerencse-próba")) {
+                if (session.lastLuckCheckPage !== session.pageIndex) {
+                    session.lastLuckCheckPage = session.pageIndex;
+                    setTimeout(() => {
+                        document.getElementById('roll-feed-back').innerHTML = "🍀 <strong>Automatikus Szerencse-próba...</strong><br>";
+                        evaluateLuckCheck();
+                    }, 500);
+                }
+            }
+        }
+
+        function showRulebook() { document.getElementById('rules-codex').style.display = "block"; }
+        function hideRulebook() { document.getElementById('rules-codex').style.display = "none"; }
+
+        function initiateManualFight(resume = false) {
+            if (!resume) {
+                session.combatActive = true;
+                localStorage.setItem('firetop_mountain_save', JSON.stringify(session));
+            }
+            startBattleTicker();
+        }
+
+        function startBattleTicker() {
+            if (battleLoopTicker) clearInterval(battleLoopTicker);
+            
+            let targetSkill = parseInt(session.activeEnemySkill);
+            let targetHp = parseInt(session.activeEnemyStamina);
+            if (isNaN(targetSkill) || isNaN(targetHp) || targetHp <= 0) return;
+
+            document.getElementById('choices-container').style.display = "none";
+            document.getElementById('navigation-dock').style.display = "none";
+            document.getElementById('re-roll-tray').style.display = "none";
+            document.getElementById('initiate-clash-trigger').style.display = "none";
+            
+            document.getElementById('clash-title-header').innerText = "⚔️ AKTÍV HARC!";
+            document.getElementById('combat-log-pane').innerHTML = "⚔️ <strong>A csata megkezdődött!</strong><br>";
+            
+            updateViewport();
+
+            battleLoopTicker = setInterval(() => {
+                let actualHp = parseInt(session.activeEnemyStamina);
+                if (isNaN(actualHp) || actualHp <= 0 || session.stamina <= 0) {
+                    clearInterval(battleLoopTicker);
+                    battleLoopTicker = null;
+                    
+                    if (session.stamina > 0) {
+                        session.combatActive = false;
+                        localStorage.setItem('firetop_mountain_save', JSON.stringify(session));
+                        
+                        document.getElementById('choices-container').style.display = "flex";
+                        document.getElementById('navigation-dock').style.display = "flex";
+                        document.getElementById('re-roll-tray').style.display = "block";
+                    }
+                    return;
+                }
+                processCombatTurn();
+            }, 1000);
+        }
+
+        function processCombatTurn() {
+            let heroSkill = session.skill;
+            let foeSkill = parseInt(session.activeEnemySkill);
+            let foeHp = parseInt(session.activeEnemyStamina);
+            let foeName = session.activeEnemyName || "Ellenfél";
+
+            if (isNaN(foeSkill) || isNaN(foeHp)) {
+                if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+                return;
+            }
+
+            const dieOne = document.getElementById('die-one-pip');
+            const dieTwo = document.getElementById('die-two-pip');
+
+            if (foeHp <= 0) {
+                if (session.queueEnemies && session.queueIndex < session.queueEnemies.length - 1) {
+                    session.queueIndex++;
+                    let nextFoe = session.queueEnemies[session.queueIndex];
+                    session.activeEnemyName = nextFoe.name;
+                    session.activeEnemySkill = nextFoe.skill.toString();
+                    session.activeEnemyStamina = nextFoe.stamina.toString();
+                    
+                    document.getElementById('combat-log-pane').innerHTML += `<br>➡️ <strong>Új ellenfél: ${nextFoe.name}!</strong>`;
+                    persistSession();
+                    return;
+                } else {
+                    document.getElementById('combat-log-pane').innerHTML = "💀 <span style='color:#ffd966; font-weight:bold;'>Minden ellenfél elpusztult!</span>";
+                    if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+                    session.combatActive = false;
+                    
+                    document.getElementById('choices-container').style.display = "flex";
+                    document.getElementById('navigation-dock').style.display = "flex";
+                    document.getElementById('re-roll-tray').style.display = "block";
+                    persistSession();
+                    return;
+                }
+            }
+
+            if (session.stamina <= 0) {
+                document.getElementById('combat-log-pane').innerHTML = "💀 <span style='color:#ff7e6b; font-weight:bold;'>Végzetes csapás ért! Elestél.</span>";
+                if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+                session.combatActive = false;
+                persistSession();
+                return;
+            }
+
+            let heroD1 = Math.floor(Math.random() * 6) + 1;
+            let heroD2 = Math.floor(Math.random() * 6) + 1;
+            let heroAttackPower = heroD1 + heroD2 + heroSkill;
+
+            let foeD1 = Math.floor(Math.random() * 6) + 1;
+            let foeD2 = Math.floor(Math.random() * 6) + 1;
+            let foeAttackPower = foeD1 + foeD2 + foeSkill;
+
+            dieOne.innerText = heroD1;
+            dieTwo.innerText = heroD2;
+            dieOne.style.display = "inline-flex";
+            dieTwo.style.display = "inline-flex";
+
+            let reportStr = `<strong>⚔️ Csata kör (${foeName}):</strong><br>`;
+            reportStr += `🧑 Hős: ${heroD1}+${heroD2} + ${heroSkill} = <strong>${heroAttackPower}</strong><br>`;
+            reportStr += `😈 ${foeName}: ${foeD1}+${foeD2} + ${foeSkill} = <strong>${foeAttackPower}</strong><br><br>`;
+
+            session.fateUsed = false;
+
+            if (heroAttackPower > foeAttackPower) {
+                foeHp -= 2;
+                session.combatState = "hos";
+                reportStr += `✔️ <span style="color:#8effb2; font-weight:bold;">Sikeres találat! (${foeName} -2 Életerő)</span>`;
+            } else if (foeAttackPower > heroAttackPower) {
+                session.stamina -= 2;
+                if (session.stamina < 0) session.stamina = 0;
+                session.combatState = "szorny";
+                reportStr += `❌ <span style="color:#ff9370; font-weight:bold;">A(z) ${foeName} eltalált téged! (-2 Életerő)</span>`;
+            } else {
+                session.combatState = "dontetlen";
+                reportStr += `➖ <span style="color:#ede7f6;">Döntetlen kör.</span>`;
+            }
+
+            session.activeEnemyStamina = foeHp.toString();
+
+            if (foeHp <= 0) {
+                if (session.queueEnemies && session.queueIndex < session.queueEnemies.length - 1) {
+                    reportStr += `<br><br>🎉 <strong style="color:#ffd966;">${foeName} elbukott!</strong> Új harcoló érkezik...`;
+                } else {
+                    reportStr += `<br><br>🎉 <strong style="color:#ffd966;">Győzelem! Minden ellenfél elpusztult!</strong>`;
+                    if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+                    session.combatActive = false;
+                    
+                    setTimeout(() => {
+                        document.getElementById('choices-container').style.display = "flex";
+                        document.getElementById('navigation-dock').style.display = "flex";
+                        document.getElementById('re-roll-tray').style.display = "block";
+                    }, 500);
+                }
+            }
+
+            document.getElementById('combat-log-pane').innerHTML = reportStr;
+            persistSession();
+        }
+
+        function updateViewport() {
+            if(!session) { createNewAdventure(); return; }
+
+            if (session.stamina <= 0 && session.phase !== "GATE") {
+                if (battleLoopTicker) { clearInterval(battleLoopTicker); battleLoopTicker = null; }
+                
+                document.getElementById('header-section-flag').style.display = "none";
+                document.getElementById('story-layout-box').innerHTML = `
+                    <div style="text-align: center; padding: 2rem;">
+                        <h2 style="color: #ff4d4d; font-family: 'Cinzel', serif; font-size: 2.5rem; margin-bottom: 20px; text-shadow: 0 0 10px rgba(255,0,0,0.5);">💀 MEGHALTÁL! 💀</h2>
+                        <p class="prose-para" style="text-align: center; margin-bottom: 30px;">Kalandod tragikus véget ért a Tűzhegy sötét folyosóin. A barlang mélyén lévő szörnyek felülkerekedtek rajtad, tested a labirintus porává válik...</p>
+                        <button onclick="createNewAdventure()" class="initialize-journey-btn" style="background: linear-gradient(95deg, #a83232, #d35400);">✨ Új karakter indítása</button>
+                    </div>
+                `;
+                document.getElementById('choices-container').innerHTML = "";
+                document.getElementById('navigation-dock').style.display = "none";
+                document.getElementById('re-roll-tray').style.display = "none";
+                
+                document.getElementById('disp-skill').innerText = `0/${session.initSkill}`;
+                document.getElementById('disp-stamina').innerText = `0/${session.initStamina}`;
+                document.getElementById('disp-luck').innerText = `0/${session.initLuck}`;
+                document.getElementById('active-foe-card').style.display = "none";
+                return;
+            }
+
+            document.getElementById('disp-skill').innerText = `${session.skill}/${session.initSkill}`;
+            document.getElementById('disp-stamina').innerText = `${session.stamina}/${session.initStamina}`;
+            document.getElementById('disp-luck').innerText = `${session.luck}/${session.initLuck}`;
+            document.getElementById('disp-gold').innerText = `${session.gold} db`;
+            document.getElementById('disp-food').innerText = `${session.food} adag`;
+
+            let activeHpValue = parseInt(session.activeEnemyStamina);
+            let enemyBox = document.getElementById('active-foe-card');
+            let clashTrigger = document.getElementById('initiate-clash-trigger');
+            let textTerminal = document.getElementById('combat-log-pane');
+            let clashTitle = document.getElementById('clash-title-header');
+
+            if (session.queueEnemies && session.queueEnemies.length > 0 && activeHpValue > 0) {
+                enemyBox.style.display = "block";
+                document.getElementById('foe-name-box').innerText = session.activeEnemyName;
+                document.getElementById('foe-dex-box').innerText = session.activeEnemySkill;
+                document.getElementById('foe-hp-box').innerText = activeHpValue;
+                
+                if (session.combatActive) {
+                    clashTitle.innerText = "⚔️ AKTÍV HARC!";
+                    clashTrigger.style.display = "none";
+                    textTerminal.style.display = "block";
+                } else {
+                    clashTitle.innerText = "⚔️ ELLENSÉG A LÁTHATÁRON!";
+                    clashTrigger.style.display = "block";
+                    textTerminal.style.display = "none";
+                    textTerminal.innerHTML = "<i>Várakozás a csata indítására...</i>";
+                }
+
+                document.getElementById('choices-container').style.display = "none";
+                document.getElementById('navigation-dock').style.display = "none";
+                document.getElementById('re-roll-tray').style.display = "none";
+            } else {
+                enemyBox.style.display = "none";
+                document.getElementById('choices-container').style.display = "flex";
+                document.getElementById('re-roll-tray').style.display = "block";
+            }
+
+            let dynamicLuckTrigger = document.getElementById('clash-luck-panel');
+            if (session.combatState && session.combatState !== "dontetlen" && !session.fateUsed && activeHpValue > 0 && session.stamina > 0 && session.combatActive) {
+                dynamicLuckTrigger.style.display = "flex";
+            } else {
+                dynamicLuckTrigger.style.display = "none";
+            }
+
+            let eatButton = document.getElementById('btn-consume-ration');
+            eatButton.style.display = (session.food > 0 && session.stamina < session.initStamina) ? "block" : "none";
+
+            let invUl = document.getElementById('inventory-render-ul');
+            invUl.innerHTML = "";
+            if (session.pack.length === 0) {
+                let row = document.createElement('li');
+                row.innerHTML = "<span style='color: #888;'>Üres hátizsák</span>";
+                invUl.appendChild(row);
+            } else {
+                session.pack.forEach((targy, index) => {
+                    let row = document.createElement('li');
+                    row.innerHTML = `<span>${targy}</span><span class="item-delete" onclick="removeItemFromPack(${index})">✖</span>`;
+                    invUl.appendChild(row);
+                });
+            }
+
+            const portalGate = document.getElementById('portal-mesh-container');
+            const preambleBox = document.getElementById('preamble-text-box');
+            const gameplayProse = document.getElementById('play-prose-text');
+            const navigationDock = document.getElementById('navigation-dock');
+            const sectionFlag = document.getElementById('header-section-flag');
+            const choiceContainer = document.getElementById('choices-container');
+
+            portalGate.style.display = "none";
+            preambleBox.style.display = "none";
+            gameplayProse.style.display = "none";
+            navigationDock.style.display = "none";
+            sectionFlag.style.display = "none";
+            choiceContainer.innerHTML = "";
+
+            if (session.phase === "GATE") {
+                portalGate.style.display = "block";
+            } else if (session.phase === "INTRO") {
+                preambleBox.style.display = "block";
+                if(typeof FEJEZETEK !== 'undefined' && FEJEZETEK[0]) {
+                    document.getElementById('preamble-content').innerHTML = cleanAndFormatText(FEJEZETEK[0].szoveg);
+                } else {
+                    document.getElementById('preamble-content').innerHTML = "Egy ősi erő vár rád a Tűzhegy lábánál...";
+                }
+            } else if (session.phase === "PLAY") {
+                gameplayProse.style.display = "block";
+                
+                if (!(session.queueEnemies && session.queueEnemies.length > 0 && activeHpValue > 0)) {
+                    navigationDock.style.display = "flex";
+                }
+                
+                sectionFlag.style.display = "block";
+                sectionFlag.innerText = `📖 Fejezet: #${session.pageIndex}`;
+                
+                if(typeof FEJEZETEK !== 'undefined' && FEJEZETEK[session.pageIndex]) {
+                    let currentItem = FEJEZETEK[session.pageIndex];
+                    gameplayProse.innerHTML = cleanAndFormatText(currentItem.szoveg);
+                    
+                    currentItem.opciok.forEach(cel => {
+                        let navAnchor = document.createElement('a');
+                        navAnchor.className = "choice-link";
+                        navAnchor.innerHTML = `📖 Lapozz a(z) ${cel}. pontra →`;
+                        navAnchor.onclick = () => navigateToPage(cel);
+                        choiceContainer.appendChild(navAnchor);
+                    });
+                } else {
+                    gameplayProse.innerHTML = "<i>A történet folytatódik… (A könyv adott pontja)</i>";
+                }
+                
+                document.getElementById('btn-prev-page').disabled = (session.pageIndex <= 1);
+                document.getElementById('btn-next-page').disabled = (session.pageIndex >= 400);
+            }
+        }
+    </script>
+</body>
+</html>
